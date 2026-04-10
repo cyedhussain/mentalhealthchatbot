@@ -31,7 +31,6 @@ class _HomeScreenState extends State<HomeScreen> {
     
   );
 
-  /// ✅ Mental health filter
   bool isMentalHealthQuery(String text) {
     final keywords = [
       "stress",
