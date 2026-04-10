@@ -28,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final ChatUser botUser = ChatUser(
     id: '1',
     firstName: 'PsycheCare',
-    profileImage: 'https://thumbs.dreamstime.com/b/mental-health-support-modern-human-logo-clean-modern-logo-representing-mental-health-support-featuring-human-figure-380777223.jpg?w=768',
+    
   );
 
   /// ✅ Mental health filter
