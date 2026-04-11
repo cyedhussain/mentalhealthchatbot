@@ -1,1 +1,2 @@
-const String geminiApiKey= "Your Gemini API Key Here";
+const String geminiApiKey= "your_api_key_here";
+ 

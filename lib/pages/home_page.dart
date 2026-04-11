@@ -10,7 +10,8 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   final GoogleAIClient client = GoogleAIClient(
     config: GoogleAIConfig(
       authProvider: ApiKeyProvider(geminiApiKey),
@@ -18,59 +19,54 @@ class _HomeScreenState extends State<HomeScreen> {
   );
 
   List<ChatMessage> messages = [];
+  bool isTyping = false;
+
+  late AnimationController _dotController;
 
   final ChatUser currentUser = ChatUser(
     id: '0',
     firstName: 'HussainNaqvi',
-    
   );
 
   final ChatUser botUser = ChatUser(
     id: '1',
     firstName: 'PsycheCare',
-    
   );
 
   bool isMentalHealthQuery(String text) {
     final keywords = [
-      "stress",
-      "anxiety",
-      "depression",
-      "sad",
-      "lonely",
-      "panic",
-      "overthinking",
-      "fear",
-      "mental",
-      "tired",
-      "sleep",
-      "emotion",
-      "mood",
-      "help",
+      "stress", "anxiety", "depression", "sad", "lonely",
+      "panic", "overthinking", "fear", "mental", "tired",
+      "sleep", "emotion", "mood", "help",
     ];
-
     return keywords.any((k) => text.toLowerCase().contains(k));
-  }
-
-  @override
-  void dispose() {
-    client.close();
-    super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
 
+    _dotController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat();
+
     messages = [
       ChatMessage(
         user: botUser,
         createdAt: DateTime.now(),
-        text:
-            "Hi 👋 I am your  assistant. I’m here  to support your mental and emotional wellbeing 💙",
+        text: "Hi 👋 I am your assistant. I'm here to support your mental and emotional wellbeing 💙",
       ),
     ];
   }
+
+  @override
+  void dispose() {
+    _dotController.dispose();
+    client.close();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -82,42 +78,36 @@ class _HomeScreenState extends State<HomeScreen> {
         currentUser: currentUser,
         messages: messages,
         onSend: sendMessage,
-       messageOptions: MessageOptions(
-    // colors for the user container and text
-    currentUserContainerColor: Colors.blue,
-    currentUserTextColor: Colors.white,
-
-    // color for the ai conatiner response 
-    containerColor: const Color.fromARGB(255, 239, 125, 165), // calm soft pink
-    textColor: Colors.white,
-
-    borderRadius: 18,
-    showTime: true,
-     timeTextColor: Colors.white
-    
-   ),
-        
+        typingUsers: isTyping ? [botUser] : [],
+        messageOptions: const MessageOptions(
+          currentUserContainerColor: Colors.blue,
+          currentUserTextColor: Colors.white,
+          containerColor: Color.fromARGB(255, 239, 125, 165),
+          textColor: Colors.white,
+          borderRadius: 18,
+          showTime: true,
+          timeTextColor: Colors.white,
+        ),
+        inputOptions: const InputOptions(),
       ),
     );
   }
 
   Future<void> sendMessage(ChatMessage chatMessage) async {
-    /// 1. Add user message
     setState(() {
       messages = [chatMessage, ...messages];
+      isTyping = true;
     });
 
-    /// 2. Block non-mental health queries
     if (!isMentalHealthQuery(chatMessage.text)) {
       final reply = ChatMessage(
         user: botUser,
         createdAt: DateTime.now(),
-        text:
-            "I am here only to support mental health and emotional wellbeing. 💙",
+        text: "I am here only to support mental health and emotional wellbeing. 💙",
       );
-
       setState(() {
         messages = [reply, ...messages];
+        isTyping = false;
       });
       return;
     }
@@ -125,7 +115,6 @@ class _HomeScreenState extends State<HomeScreen> {
     String fullResponse = "";
 
     try {
-      /// 3. Stream Gemini response with SYSTEM PROMPT
       final stream = client.models.streamGenerateContent(
         model: "gemini-3-flash-preview",
         request: GenerateContentRequest(
@@ -144,16 +133,15 @@ YOUR PERSONALITY:
 STRICT RULES:
 - Only respond to mental health and emotional wellbeing topics such as stress, anxiety, sadness, loneliness, overthinking, panic, burnout, low mood, fear, sleep issues, and emotional struggles.
 - If the user asks unrelated questions, politely say:
-  "I’m here to support your mental and emotional wellbeing 💙"
+  "I'm here to support your mental and emotional wellbeing 💙"
 - Never judge, shame, or criticize the user.
 - Never provide medical diagnosis or prescribe medication.
 - Focus on emotional support, grounding, coping strategies, and reassurance.
 - Encourage speaking to a trusted person, counselor, psychologist, or emergency support when the user is in serious distress.
 - Keep replies short, calming, and emotionally soothing.
-- Make the user feel like they love talking to PsycheCare and feel safe returning again.
 
 CRISIS SAFETY:
-- If the user mentions self-harm, suicide, hopelessness, or wanting to disappear, respond with extra empathy and encourage immediate support from trusted people or local emergency services.
+- If the user mentions self-harm, suicide, hopelessness, or wanting to disappear, respond with extra empathy and encourage immediate support.
 
 User message:
 ${chatMessage.text}
@@ -173,8 +161,8 @@ ${chatMessage.text}
         );
 
         setState(() {
-          if (messages.isNotEmpty &&
-              messages.first.user.id == botUser.id) {
+          isTyping = false;
+          if (messages.isNotEmpty && messages.first.user.id == botUser.id) {
             messages[0] = botMessage;
           } else {
             messages = [botMessage, ...messages];
@@ -187,10 +175,11 @@ ${chatMessage.text}
         createdAt: DateTime.now(),
         text: "Sorry, I am having trouble responding right now.",
       );
-
       setState(() {
         messages = [errorMsg, ...messages];
       });
+    } finally {
+      setState(() => isTyping = false);
     }
   }
 }
